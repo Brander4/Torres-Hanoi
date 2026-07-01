@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>La Torre de Hanoí - Simulador e Instructor</title>
+    <!-- Tailwind CSS para un diseño moderno y responsivo -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons para iconos limpios -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Estilos personalizados para efectos de transición suaves */
+        .disk-transition {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-6px); }
+        }
+        .floating-disk {
+            animation: float 2s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col justify-between font-sans selection:bg-indigo-500 selection:text-white">
+
+    <!-- Encabezado de la página -->
+    <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-10 py-4 px-6">
+        <div class="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="p-2.5 bg-indigo-600/20 text-indigo-400 rounded-xl border border-indigo-500/30">
+                    <i data-lucide="layers" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="text-2xl font-bold tracking-tight bg-gradient-to-r from-indigo-400 to-cyan-400 bg-clip-text text-transparent">La Torre de Hanoí</h1>
+                    <p class="text-xs text-slate-400">Simulador interactivo y resolvedor automático</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-2">
+                <button onclick="openRulesModal()" class="flex items-center gap-2 px-4 py-2 text-sm font-medium bg-slate-800 hover:bg-slate-700 active:bg-slate-800 border border-slate-700 rounded-lg transition-colors">
+                    <i data-lucide="help-circle" class="w-4 h-4 text-slate-400"></i>
+                    <span>¿Cómo jugar?</span>
+                </button>
+                <a href="#teoria" class="flex items-center gap-2 px-4 py-2 text-sm font-medium text-indigo-400 hover:text-indigo-300 transition-colors">
+                    <span>Explicación Matemática</span>
+                    <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Contenedor Principal -->
+    <main class="max-w-6xl w-full mx-auto p-4 md:p-6 flex-grow grid grid-cols-1 lg:grid-cols-4 gap-6">
+        
+        <!-- Panel de Control Lateral -->
+        <section class="lg:col-span-1 bg-slate-800/50 border border-slate-800 rounded-2xl p-5 flex flex-col gap-6 h-fit">
+            <div>
+                <h2 class="text-lg font-semibold text-slate-200 mb-3 flex items-center gap-2">
+                    <i data-lucide="settings" class="w-5 h-5 text-indigo-400"></i>
+                    Configuración
+                </h2>
+                <div class="space-y-4">
+                    <!-- Selector de Discos -->
+                    <div>
+                        <label for="disk-select" class="block text-sm text-slate-400 mb-2 flex justify-between">
+                            <span>Cantidad de discos:</span>
+                            <span id="disk-count-val" class="font-bold text-indigo-400">5</span>
+                        </label>
+                        <input type="range" id="disk-select" min="3" max="8" value="5" class="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-500">
+                        <div class="flex justify-between text-xs text-slate-500 mt-1">
+                            <span>3 (Fácil)</span>
+                            <span>8 (Avanzado)</span>
+                        </div>
+                    </div>
+
+                    <!-- Selector de Velocidad -->
+                    <div>
+                        <label for="speed-select" class="block text-sm text-slate-400 mb-2 flex justify-between">
+                            <span>Velocidad de auto-solución:</span>
+                            <span id="speed-val" class="font-bold text-indigo-400">1x</span>
+                        </label>
+                        <input type="range" id="speed-select" min="1" max="5" value="3" class="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-500">
+                        <div class="flex justify-between text-xs text-slate-500 mt-1">
+                            <span>Lento</span>
+                            <span>Rápido</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <hr class="border-slate-800">
+
+            <!-- Estado del juego / Estadísticas -->
+            <div>
+                <h2 class="text-lg font-semibold text-slate-200 mb-3 flex items-center gap-2">
+                    <i data-lucide="bar-chart-2" class="w-5 h-5 text-indigo-400"></i>
+                    Estadísticas
+                </h2>
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="bg-slate-900/50 p-3 rounded-xl border border-slate-800 text-center">
+                        <div class="text-xs text-slate-500">Movimientos</div>
+                        <div id="move-counter" class="text-xl font-bold text-slate-100">0</div>
+                    </div>
+                    <div class="bg-slate-900/50 p-3 rounded-xl border border-slate-800 text-center">
+                        <div class="text-xs text-slate-500">Mínimo Óptimo</div>
+                        <div id="optimal-counter" class="text-xl font-bold text-emerald-400">31</div>
+                    </div>
+                    <div class="bg-slate-900/50 p-3 rounded-xl border border-slate-800 text-center col-span-2 flex justify-between items-center px-4">
+                        <span class="text-xs text-slate-500">Tiempo Transcurrido:</span>
+                        <span id="timer" class="text-base font-mono font-bold text-slate-200">00:00</span>
+                    </div>
+                </div>
+            </div>
+
+            <hr class="border-slate-800">
+
+            <!-- Acciones Principales -->
+            <div class="flex flex-col gap-2">
+                <button id="reset-btn" class="w-full py-2.5 px-4 rounded-xl border border-slate-700 text-slate-200 hover:bg-slate-800 hover:text-white transition-all flex items-center justify-center gap-2 font-medium active:scale-95">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                    Reiniciar Juego
+                </button>
+                <button id="solve-btn" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 text-white hover:bg-indigo-500 transition-all flex items-center justify-center gap-2 font-medium shadow-lg shadow-indigo-600/20 active:scale-95">
+                    <i data-lucide="play" class="w-4 h-4" id="solve-icon"></i>
+                    <span id="solve-btn-text">Resolver Solo</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Tablero de la Torre de Hanoí -->
+        <section class="lg:col-span-3 flex flex-col gap-6">
+            <!-- Mensajes y Alertas integradas -->
+            <div id="status-toast" class="hidden flex items-center gap-3 p-4 bg-indigo-950/40 border border-indigo-500/30 text-indigo-200 rounded-xl">
+                <i data-lucide="info" class="w-5 h-5 text-indigo-400 shrink-0"></i>
+                <p id="toast-message" class="text-sm">Consejo: Selecciona un poste para agarrar el disco superior.</p>
+            </div>
+
+            <!-- Área de Juego (los postes y discos) -->
+            <div class="bg-slate-950 border border-slate-800 rounded-3xl p-6 flex flex-col justify-between h-[450px] relative overflow-hidden shadow-inner">
+                <!-- Capa de éxito / Fin de juego -->
+                <div id="victory-screen" class="hidden absolute inset-0 bg-slate-950/90 backdrop-blur-sm z-20 flex flex-col items-center justify-center text-center p-6 transition-all duration-500">
+                    <div class="w-20 h-20 bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 rounded-full flex items-center justify-center mb-4">
+                        <i data-lucide="trophy" class="w-10 h-10"></i>
+                    </div>
+                    <h3 class="text-3xl font-extrabold text-white mb-2">¡Felicitaciones!</h3>
+                    <p class="text-slate-400 max-w-sm mb-6" id="victory-desc">Has resuelto la torre de Hanoi en 31 movimientos y 45 segundos.</p>
+                    <button onclick="resetGame()" class="px-6 py-3 bg-emerald-600 text-white font-medium rounded-xl hover:bg-emerald-500 shadow-lg shadow-emerald-600/20 transition-all active:scale-95">
+                        Jugar de nuevo
+                    </button>
+                </div>
+
+                <!-- Los tres postes de juego -->
+                <div class="flex justify-around items-end h-full w-full pb-8 relative z-0">
+                    
+                    <!-- Poste A (Origen) -->
+                    <div onclick="handlePegClick(0)" class="group flex flex-col items-center cursor-pointer h-full justify-end w-1/3 relative" data-peg-index="0">
+                        <!-- El poste físico -->
+                        <div id="peg-0-bar" class="w-4 h-[280px] bg-slate-800 group-hover:bg-indigo-900 rounded-t-full transition-colors relative flex justify-center shadow-lg">
+                            <div class="absolute -top-8 bg-slate-900 border border-slate-800 text-slate-400 px-2 py-0.5 rounded text-[10px] font-semibold">Poste A</div>
+                        </div>
+                        <!-- Contenedor dinámico de discos para este poste -->
+                        <div id="peg-0-disks" class="absolute bottom-0 left-0 right-0 flex flex-col-reverse items-center gap-[2px] pb-1">
+                            <!-- Los discos se renderizan con JS aquí -->
+                        </div>
+                    </div>
+
+                    <!-- Poste B (Auxiliar) -->
+                    <div onclick="handlePegClick(1)" class="group flex flex-col items-center cursor-pointer h-full justify-end w-1/3 relative" data-peg-index="1">
+                        <!-- El poste físico -->
+                        <div id="peg-1-bar" class="w-4 h-[280px] bg-slate-800 group-hover:bg-indigo-900 rounded-t-full transition-colors relative flex justify-center shadow-lg">
+                            <div class="absolute -top-8 bg-slate-900 border border-slate-800 text-slate-400 px-2 py-0.5 rounded text-[10px] font-semibold">Poste B</div>
+                        </div>
+                        <div id="peg-1-disks" class="absolute bottom-0 left-0 right-0 flex flex-col-reverse items-center gap-[2px] pb-1">
+                            <!-- Los discos se renderizan con JS aquí -->
+                        </div>
+                    </div>
+
+                    <!-- Poste C (Destino) -->
+                    <div onclick="handlePegClick(2)" class="group flex flex-col items-center cursor-pointer h-full justify-end w-1/3 relative" data-peg-index="2">
+                        <!-- El poste físico -->
+                        <div id="peg-2-bar" class="w-4 h-[280px] bg-slate-800 group-hover:bg-indigo-900 rounded-t-full transition-colors relative flex justify-center shadow-lg">
+                            <div class="absolute -top-8 bg-slate-900 border border-slate-800 text-slate-400 px-2 py-0.5 rounded text-[10px] font-semibold">Poste C</div>
+                        </div>
+                        <div id="peg-2-disks" class="absolute bottom-0 left-0 right-0 flex flex-col-reverse items-center gap-[2px] pb-1">
+                            <!-- Los discos se renderizan con JS aquí -->
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Base de madera/plástico de las torres -->
+                <div class="h-4 w-full bg-slate-800 rounded-xl shadow-lg border-t border-slate-700 relative z-10 flex justify-around text-xs text-slate-500 font-bold px-4">
+                    <span class="mt-4">ORIGEN (A)</span>
+                    <span class="mt-4">AUXILIAR (B)</span>
+                    <span class="mt-4">DESTINO (C)</span>
+                </div>
+            </div>
+
+            <!-- Panel de guía rápida para el jugador -->
+            <div class="flex justify-between items-center bg-slate-800/20 border border-slate-800/80 rounded-2xl p-4 text-xs text-slate-400">
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-indigo-500 animate-pulse"></span>
+                    <span><strong>Modo de juego:</strong> Haz clic sobre un poste para seleccionar su disco superior, luego haz clic en otro poste para moverlo.</span>
+                </div>
+                <div id="move-suggestion" class="hidden md:block text-slate-400 font-medium"></div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Sección de Explicación Matemática y Teórica -->
+    <section id="teoria" class="bg-slate-950 border-t border-slate-850 py-12 px-6">
+        <div class="max-w-4xl mx-auto">
+            <h2 class="text-2xl font-bold text-white mb-6 flex items-center gap-2">
+                <i data-lucide="book-open" class="w-6 h-6 text-indigo-400"></i>
+                Comprendiendo la Matemática Detrás del Juego
+            </h2>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 text-slate-300 leading-relaxed text-sm">
+                <div class="space-y-4">
+                    <h3 class="text-base font-semibold text-indigo-400">La Regla de Oro y la Recursión</h3>
+                    <p>
+                        La Torre de Hanoí es un rompecabezas matemático inventado en 1883 por el matemático francés Édouard Lucas. Consiste en tres varillas y un número de discos de diferentes tamaños que se pueden deslizar en cualquier varilla. 
+                    </p>
+                    <p>
+                        El juego tiene dos reglas estrictas:
+                    </p>
+                    <ul class="list-disc pl-5 space-y-1 text-slate-400">
+                        <li>Solo se puede mover un disco a la vez.</li>
+                        <li>Un disco de mayor tamaño no puede descansar sobre uno más pequeño.</li>
+                    </ul>
+                    <p>
+                        Para resolver el problema con $n$ discos de forma recursiva:
+                        <br><span class="text-xs text-slate-400">1. Mueve $n-1$ discos desde el poste Origen al Auxiliar.</span>
+                        <br><span class="text-xs text-slate-400">2. Mueve el disco más grande restante al poste Destino.</span>
+                        <br><span class="text-xs text-slate-400">3. Mueve los $n-1$ discos desde el Auxiliar al Destino.</span>
+                    </p>
+                </div>
+
+                <div class="space-y-4 bg-slate-900/50 p-6 rounded-2xl border border-slate-800">
+                    <h3 class="text-base font-semibold text-emerald-400">Fórmula de Movimientos Mínimos</h3>
+                    <p>
+                        La cantidad mínima de movimientos requeridos para resolver una torre de $n$ discos viene dada por la función exponencial:
+                    </p>
+                    <div class="text-2xl font-mono text-center py-4 bg-slate-950 rounded-xl border border-slate-800 font-bold text-white">
+                        $$M(n) = 2^n - 1$$
+                    </div>
+                    <p class="text-xs text-slate-400">
+                        A medida que incrementas el número de discos, la complejidad crece de manera exponencial:
+                    </p>
+                    <div class="grid grid-cols-3 gap-2 text-center text-xs mt-2">
+                        <div class="p-2 bg-slate-950/60 rounded"><strong>3 Discos</strong><br>7 pasos</div>
+                        <div class="p-2 bg-slate-950/60 rounded"><strong>5 Discos</strong><br>31 pasos</div>
+                        <div class="p-2 bg-slate-950/60 rounded text-emerald-400 font-bold"><strong>8 Discos</strong><br>255 pasos</div>
+                    </div>
+                    <p class="text-xs text-slate-500 italic mt-3">
+                        Dato curioso: Según la leyenda de los sacerdotes del templo de Benarés, el fin del mundo ocurrirá cuando se complete la transferencia de una torre de Hanoí de 64 discos de oro puro. ¡Eso tomaría aproximadamente 584 mil millones de años!
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-850 bg-slate-950 py-6 px-6 text-center text-xs text-slate-500">
+        <p>© 2026 Simulación Interactiva de la Torre de Hanoí. Creado con fines pedagógicos y matemáticos.</p>
+    </footer>
+
+    <!-- Modal de Reglas y Ayuda -->
+    <div id="rules-modal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
+            <button onclick="closeRulesModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white transition-colors">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+            <h3 class="text-lg font-bold text-white mb-4 flex items-center gap-2">
+                <i data-lucide="help-circle" class="w-5 h-5 text-indigo-400"></i>
+                ¿Cómo jugar?
+            </h3>
+            <div class="space-y-4 text-sm text-slate-300">
+                <div class="flex gap-3">
+                    <div class="w-6 h-6 bg-indigo-500/10 text-indigo-400 rounded-full flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">1</div>
+                    <p>El objetivo del juego es trasladar todos los discos apilados en el <strong>Poste Origen (A)</strong> hasta el <strong>Poste Destino (C)</strong>.</p>
+                </div>
+                <div class="flex gap-3">
+                    <div class="w-6 h-6 bg-indigo-500/10 text-indigo-400 rounded-full flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">2</div>
+                    <p>Haz clic en el poste que tiene los discos para <strong>seleccionar</strong> el disco que esté más arriba. Este comenzará a parpadear para indicar que está flotando.</p>
+                </div>
+                <div class="flex gap-3">
+                    <div class="w-6 h-6 bg-indigo-500/10 text-indigo-400 rounded-full flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">3</div>
+                    <p>Haz clic en el poste de destino para <strong>colocar</strong> el disco. Recuerda que no puedes situar un disco más grande encima de uno más pequeño.</p>
+                </div>
+            </div>
+            <button onclick="closeRulesModal()" class="w-full mt-6 py-2.5 bg-slate-800 text-white font-medium rounded-xl hover:bg-slate-700 transition-colors">
+                ¡Entendido!
+            </button>
+        </div>
+    </div>
+
+    <!-- Script de lógica de juego -->
+    <script>
+        // Inicialización de iconos de Lucide
+        lucide.createIcons();
+
+        // Configuración y variables del estado global
+        let totalDisks = 5;
+        let pegs = [[], [], []]; // Representación de cada torre (peg 0, 1 y 2) con arrays de tamaños de disco
+        let selectedPeg = null; // Índice del poste seleccionado (-1 o null si ninguno)
+        let moves = 0;
+        let isSolving = false;
+        let solveInterval = null;
+        let solveSteps = []; // Lista de pasos para auto-solución [origen, destino]
+        let solveStepIndex = 0;
+        let startTime = null;
+        let timerInterval = null;
+        let gameActive = false;
+
+        // Paleta de colores atractivos para los discos
+        const diskColors = [
+            'bg-rose-500 shadow-rose-500/20 border-rose-400',
+            'bg-amber-500 shadow-amber-500/20 border-amber-400',
+            'bg-emerald-500 shadow-emerald-500/20 border-emerald-400',
+            'bg-teal-500 shadow-teal-500/20 border-teal-400',
+            'bg-cyan-500 shadow-cyan-500/20 border-cyan-400',
+            'bg-indigo-500 shadow-indigo-500/20 border-indigo-400',
+            'bg-fuchsia-500 shadow-fuchsia-500/20 border-fuchsia-400',
+            'bg-violet-500 shadow-violet-500/20 border-violet-400'
+        ];
+
+        // Elementos DOM importantes
+        const diskSelect = document.getElementById('disk-select');
+        const diskCountVal = document.getElementById('disk-count-val');
+        const speedSelect = document.getElementById('speed-select');
+        const speedVal = document.getElementById('speed-val');
+        const moveCounter = document.getElementById('move-counter');
+        const optimalCounter = document.getElementById('optimal-counter');
+        const timerText = document.getElementById('timer');
+        const resetBtn = document.getElementById('reset-btn');
+        const solveBtn = document.getElementById('solve-btn');
+        const solveBtnText = document.getElementById('solve-btn-text');
+        const solveIcon = document.getElementById('solve-icon');
+        const victoryScreen = document.getElementById('victory-screen');
+        const victoryDesc = document.getElementById('victory-desc');
+        const statusToast = document.getElementById('status-toast');
+        const toastMessage = document.getElementById('toast-message');
+
+        // Inicializar Juego
+        function initGame() {
+            stopAutoSolver();
+            stopTimer();
+            
+            totalDisks = parseInt(diskSelect.value);
+            diskCountVal.textContent = totalDisks;
+            optimalCounter.textContent = Math.pow(2, totalDisks) - 1;
+            
+            // Generar discos en el poste origen (A -> pegs[0]) en orden descendente (el más grande abajo)
+            pegs = [[], [], []];
+            for (let i = totalDisks; i >= 1; i--) {
+                pegs[0].push(i);
+            }
+
+            selectedPeg = null;
+            moves = 0;
+            moveCounter.textContent = moves;
+            gameActive = false;
+            timerText.textContent = '00:00';
+            
+            victoryScreen.classList.add('hidden');
+            hideToast();
+            renderDisks();
+            updatePegHighlights();
+        }
+
+        // Renderizar los discos dinámicamente en el DOM
+        function renderDisks() {
+            for (let pIndex = 0; pIndex < 3; pIndex++) {
+                const disksContainer = document.getElementById(`peg-${pIndex}-disks`);
+                disksContainer.innerHTML = ''; // Limpiar contenedor actual
+
+                const diskStack = pegs[pIndex];
+                diskStack.forEach((size, index) => {
+                    const diskEl = document.createElement('div');
+                    
+                    // Calcular el ancho relativo del disco (ej: un disco de tamaño 5 ocupa más espacio)
+                    // Rango de tamaños configurado para que todos quepan cómodamente en las torres
+                    const widthPercent = 30 + (size / totalDisks) * 60;
+                    
+                    // Asignar clases dinámicas
+                    diskEl.style.width = `${widthPercent}%`;
+                    diskEl.style.height = `${Math.max(20, 240 / totalDisks)}px`;
+                    
+                    // Añadir estilos estéticos de Tailwind y bordes
+                    const colorClass = diskColors[(size - 1) % diskColors.length];
+                    diskEl.className = `disk-transition ${colorClass} rounded-full border shadow-md flex items-center justify-center text-xs font-bold text-white shrink-0 cursor-pointer relative z-10`;
+                    
+                    // Número del disco para accesibilidad visual
+                    diskEl.innerText = size;
+
+                    // Si este es el disco seleccionado para mover y está en el tope, añadir efecto flotante
+                    if (selectedPeg === pIndex && index === diskStack.length - 1) {
+                        diskEl.classList.add('floating-disk', 'ring-4', 'ring-indigo-400', 'ring-offset-2', 'ring-offset-slate-950');
+                    }
+
+                    disksContainer.appendChild(diskEl);
+                });
+            }
+        }
+
+        // Manejar el clic en un poste (interacción del jugador)
+        function handlePegClick(pegIndex) {
+            if (isSolving) return; // Desactivar clics si se está auto-resolviendo
+
+            // Iniciar temporizador en el primer movimiento
+            if (!gameActive) {
+                startTimer();
+                gameActive = true;
+            }
+
+            if (selectedPeg === null) {
+                // Paso 1: Seleccionar un disco de un poste
+                if (pegs[pegIndex].length === 0) {
+                    showToast('Este poste está vacío. Selecciona uno que tenga discos.');
+                    return;
+                }
+                selectedPeg = pegIndex;
+                showToast(`Has seleccionado el disco ${pegs[pegIndex][pegs[pegIndex].length - 1]} del poste ${getPegName(pegIndex)}. Elige el poste destino.`);
+            } else {
+                // Paso 2: Intentar colocar el disco en el nuevo poste seleccionado
+                if (selectedPeg === pegIndex) {
+                    // Deseleccionar si hace clic en el mismo poste
+                    selectedPeg = null;
+                    hideToast();
+                } else {
+                    const fromPeg = selectedPeg;
+                    const toPeg = pegIndex;
+                    
+                    const diskToMove = pegs[fromPeg][pegs[fromPeg].length - 1];
+                    const topDiskTarget = pegs[toPeg][pegs[toPeg].length - 1];
+
+                    // Validar regla: No colocar disco grande sobre uno pequeño
+                    if (topDiskTarget !== undefined && diskToMove > topDiskTarget) {
+                        showToast(`¡Movimiento inválido! No puedes colocar un disco de tamaño ${diskToMove} sobre uno de tamaño ${topDiskTarget}.`);
+                        // Deseleccionamos para evitar atascos de UX o mantenemos la selección
+                        selectedPeg = null;
+                    } else {
+                        // Movimiento válido
+                        pegs[toPeg].push(pegs[fromPeg].pop());
+                        moves++;
+                        moveCounter.textContent = moves;
+                        selectedPeg = null;
+                        hideToast();
+
+                        // Verificar victoria
+                        checkVictory();
+                    }
+                }
+            }
+            renderDisks();
+            updatePegHighlights();
+        }
+
+        // Iluminar postes dependiendo de la selección
+        function updatePegHighlights() {
+            for (let i = 0; i < 3; i++) {
+                const pegBar = document.getElementById(`peg-${i}-bar`);
+                if (selectedPeg === i) {
+                    pegBar.classList.remove('bg-slate-800');
+                    pegBar.classList.add('bg-indigo-500', 'shadow-indigo-500/50');
+                } else {
+                    pegBar.classList.add('bg-slate-800');
+                    pegBar.classList.remove('bg-indigo-500', 'shadow-indigo-500/50');
+                }
+            }
+        }
+
+        // Obtener nombre semántico de la varilla
+        function getPegName(index) {
+            return index === 0 ? 'A (Origen)' : index === 1 ? 'B (Auxiliar)' : 'C (Destino)';
+        }
+
+        // Mostrar mensajes tipo Toast
+        function showToast(message) {
+            toastMessage.textContent = message;
+            statusToast.classList.remove('hidden');
+        }
+
+        function hideToast() {
+            statusToast.classList.add('hidden');
+        }
+
+        // Generar algoritmo de la torre de Hanoi (recursivo)
+        function solveHanoi(n, from, to, aux) {
+            if (n === 1) {
+                solveSteps.push([from, to]);
+                return;
+            }
+            solveHanoi(n - 1, from, aux, to);
+            solveSteps.push([from, to]);
+            solveHanoi(n - 1, aux, to, from);
+        }
+
+        // Ejecutar animación de la resolución paso a paso
+        function startAutoSolver() {
+            if (isSolving) {
+                // Si ya se está resolviendo, pausar
+                stopAutoSolver();
+                return;
+            }
+
+            isSolving = true;
+            solveBtnText.textContent = "Pausar Solución";
+            solveIcon.setAttribute('data-lucide', 'pause');
+            lucide.createIcons();
+            
+            // Si es la primera vez que arranca el resolvedor en esta sesión
+            if (solveSteps.length === 0) {
+                // Reiniciar al estado inicial
+                initGame();
+                solveSteps = [];
+                solveStepIndex = 0;
+                solveHanoi(totalDisks, 0, 2, 1);
+                startTimer();
+                isSolving = true; // Forzar de nuevo el estado tras initGame
+                solveBtnText.textContent = "Pausar Solución";
+            }
+
+            const speedIntervals = [1200, 800, 500, 300, 150]; // milisegundos por paso
+            const currentSpeedIdx = parseInt(speedSelect.value) - 1;
+            const currentInterval = speedIntervals[currentSpeedIdx];
+
+            solveInterval = setInterval(() => {
+                if (solveStepIndex < solveSteps.length) {
+                    const [from, to] = solveSteps[solveStepIndex];
+                    
+                    // Ejecutar el movimiento
+                    pegs[to].push(pegs[from].pop());
+                    moves++;
+                    moveCounter.textContent = moves;
+                    solveStepIndex++;
+                    
+                    renderDisks();
+                    
+                    // Informar el paso actual en pantalla
+                    showToast(`Paso del resolvedor automático: Disco movido de Poste ${getPegName(from)} a Poste ${getPegName(to)}.`);
+                } else {
+                    // El resolvedor terminó
+                    stopAutoSolver();
+                    checkVictory();
+                }
+            }, currentInterval);
+        }
+
+        function stopAutoSolver() {
+            isSolving = false;
+            if (solveInterval) {
+                clearInterval(solveInterval);
+                solveInterval = null;
+            }
+            solveBtnText.textContent = "Resolver Solo";
+            solveIcon.setAttribute('data-lucide', 'play');
+            lucide.createIcons();
+        }
+
+        // Temporizador de juego
+        function startTimer() {
+            stopTimer();
+            startTime = Date.now();
+            timerInterval = setInterval(() => {
+                const elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
+                const mins = String(Math.floor(elapsedSeconds / 60)).padStart(2, '0');
+                const secs = String(elapsedSeconds % 60).padStart(2, '0');
+                timerText.textContent = `${mins}:${secs}`;
+            }, 1000);
+        }
+
+        function stopTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+        }
+
+        // Validar si el juego se ha completado
+        function checkVictory() {
+            // Se completa cuando todos los discos se encuentran en el poste de destino (C -> pegs[2])
+            if (pegs[2].length === totalDisks) {
+                stopTimer();
+                stopAutoSolver();
+                
+                const timeText = timerText.textContent;
+                const minMoves = Math.pow(2, totalDisks) - 1;
+                
+                let victoryMsg = `Has completado el juego para ${totalDisks} discos en <span class="font-bold text-white">${moves}</span> movimientos y <span class="font-bold text-white">${timeText}</span>.`;
+                if (moves === minMoves) {
+                    victoryMsg += `<br><span class="text-emerald-400 font-bold text-xs mt-2 block">★ ¡Lograste la solución óptima perfecta de ${minMoves} movimientos! ★</span>`;
+                } else {
+                    victoryMsg += `<br><span class="text-indigo-300 text-xs mt-2 block">La solución óptima para esta cantidad de discos es de ${minMoves} movimientos. ¡Inténtalo de nuevo!</span>`;
+                }
+
+                victoryDesc.innerHTML = victoryMsg;
+                victoryScreen.classList.remove('hidden');
+                
+                // Efecto de sonido simulado mediante feedback visual
+                showToast("¡Felicidades, resolviste el rompecabezas!");
+            }
+        }
+
+        // Modales y vistas secundarias
+        function openRulesModal() {
+            document.getElementById('rules-modal').classList.remove('hidden');
+        }
+
+        function closeRulesModal() {
+            document.getElementById('rules-modal').classList.add('hidden');
+        }
+
+        // Eventos de interactividad con inputs de control
+        diskSelect.addEventListener('input', () => {
+            initGame();
+        });
+
+        speedSelect.addEventListener('input', () => {
+            speedVal.textContent = `${speedSelect.value}x`;
+            // Si está resolviendo dinámicamente, refrescar intervalo con nueva velocidad
+            if (isSolving) {
+                stopAutoSolver();
+                startAutoSolver();
+            }
+        });
+
+        resetBtn.addEventListener('click', () => {
+            initGame();
+        });
+
+        solveBtn.addEventListener('click', () => {
+            startAutoSolver();
+        });
+
+        // Inicializar por primera vez al cargar la página
+        window.onload = function() {
+            initGame();
+        };
+    </script>
+</body>
+</html>
